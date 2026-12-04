@@ -33,7 +33,19 @@ make localnet-down
 go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets' public endpoints (~2 min)
 ```
 
-The code map is in [AGENTS.md](AGENTS.md#map).
+The localnet's genesis is tuned so failures show up in seconds: a 50-block slashing window, 50% min signed, 60 s jail and 30 s voting. To try a change by hand with an agent:
+
+```bash
+make build
+claude mcp add cometbft-local -- "$PWD/bin/cometbft-mcp" --config "$PWD/localnet/config.yaml"
+make localnet-stop VAL=val3           # "is val3 signing? how long until it's jailed?"
+make localnet-stop VAL="val2 val3"    # halt the chain; wait a minute: "why did blocks stop?"
+make localnet-down
+```
+
+CI runs lint and unit tests on every push and pull request. The e2e suite runs daily, on demand, and on pull requests labeled `e2e`.
+
+The code map is in [AGENTS.md](AGENTS.md#map). How the judgments work is in [docs/how-it-decides.md](docs/how-it-decides.md).
 
 ## Making a change
 
