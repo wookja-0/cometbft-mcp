@@ -81,7 +81,7 @@ Use absolute paths: most clients do not expand `~`. Put it in the configuration 
 | Other ways to get it | |
 |---|---|
 | **Binary** | Linux and macOS (amd64/arm64) from [Releases](https://github.com/wookja-0/cometbft-mcp/releases), with build-provenance attestations: `gh attestation verify <file> --repo wookja-0/cometbft-mcp` |
-| **Container** | `ghcr.io/wookja-0/cometbft-mcp:0.4.6` — distroless, non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`. |
+| **Container** | `ghcr.io/wookja-0/cometbft-mcp:0.5.0` — distroless, non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`. |
 | **MCP Registry** | [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wookja-0/cometbft-mcp) |
 | **Glama** | [glama.ai/mcp/servers/wookja-0/cometbft-mcp](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp) |
 
@@ -95,7 +95,7 @@ Use absolute paths: most clients do not expand `~`. Put it in the configuration 
       "command": "docker",
       "args": ["run", "-i", "--rm",
                "--mount", "type=bind,src=/Users/you/.config/cometbft-mcp/config.yaml,dst=/config/config.yaml,readonly",
-               "ghcr.io/wookja-0/cometbft-mcp:0.4.6"]
+               "ghcr.io/wookja-0/cometbft-mcp:0.5.0"]
     }
   }
 }
