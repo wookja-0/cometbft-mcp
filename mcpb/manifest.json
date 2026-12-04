@@ -34,14 +34,14 @@
     "config_yaml": {
       "type": "string",
       "title": "Nodes (YAML on one line)",
-      "description": "Your nodes' CometBFT RPC URLs and, optionally, a Cosmos SDK REST URL, as one line of YAML. The default watches Cosmos Hub through public endpoints. Format: https://github.com/wookja-0/cometbft-mcp/blob/main/config.example.yaml. It never needs keys.",
-      "required": true,
+      "description": "Your nodes' CometBFT RPC URLs and, optionally, a Cosmos SDK REST URL, as one line of YAML. The default watches Cosmos Hub through public endpoints. Format: https://github.com/wookja-0/cometbft-mcp/blob/main/config.example.yaml. It never needs keys. Leave it empty to use the config file below, or ~/.config/cometbft-mcp/config.yaml that `cometbft-mcp init` writes.",
+      "required": false,
       "default": "{cosmos: {rest: \"https://cosmos-rest.publicnode.com\"}, nodes: [{name: public, role: full, rpc: \"https://cosmos-rpc.publicnode.com:443\"}]}"
     },
     "config_file": {
       "type": "file",
       "title": "Config file (optional)",
-      "description": "A config file, such as the ~/.config/cometbft-mcp/config.yaml that `cometbft-mcp init` writes. When set, it is used instead of the YAML above. Leave it empty to use the YAML.",
+      "description": "A config file, such as the ~/.config/cometbft-mcp/config.yaml that `cometbft-mcp init` writes. When set, it is used instead of the YAML above.",
       "required": false
     }
   },
