@@ -51,9 +51,9 @@ To try it on Cosmos Hub without a config, run this instead of `init`:
 claude mcp add cometbft -s user -e COMETBFT_MCP_CONFIG_YAML='{cosmos: {rest: "https://cosmos-rest.publicnode.com"}, nodes: [{name: public, role: full, rpc: "https://cosmos-rpc.publicnode.com:443"}]}' -- cometbft-mcp
 ```
 
-No Go? Download a binary for Linux or macOS from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest).
+No Go? Download a binary for Linux or macOS from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest), or see [Run init without Go](#run-init-without-go).
 
-For Claude Desktop on macOS, download `cometbft-mcp_<version>_darwin_arm64.mcpb` (Apple silicon) or `…_darwin_amd64.mcpb` (Intel) from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest) and open it. You do not need Go or Docker. The extension starts on Cosmos Hub. To watch your own nodes, open its settings and choose a **Config file** that `cometbft-mcp init` wrote, or paste the config as one line of YAML.
+For Claude Desktop on macOS, download `cometbft-mcp_<version>_darwin_arm64.mcpb` (Apple silicon) or `…_darwin_amd64.mcpb` (Intel) from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest) and open it. You do not need Go or Docker. The extension starts on Cosmos Hub. To watch your own nodes, run `cometbft-mcp init` in Terminal (you do not need Go for it, see [Run init without Go](#run-init-without-go)). Then open the settings of the extension and choose the file that it wrote as **Config file**. You can also paste the config as one line of YAML instead.
 
 For Cursor and VS Code, the buttons add the server as a Docker container (`ghcr.io/wookja-0/cometbft-mcp:latest`) on Cosmos Hub. You need Docker running.
 
@@ -134,7 +134,7 @@ The jail margin comes from the chain's own `x/slashing` counter, computed exactl
 ## Connect your nodes
 
 1. Make the RPC of each node reachable from your computer. CometBFT binds RPC to `127.0.0.1` by default, so an SSH tunnel needs no change on the node: `ssh -N -L 36657:127.0.0.1:26657 val-1`. Give each node its own local port.
-2. Run `cometbft-mcp init` and type the RPC URL of each node. For each one, `init` reads `/status` and shows the chain, the height and whether the node is synced. A node with voting power becomes a validator, and its consensus address goes into the config. `init` warns you when a node is on another chain. Press Enter when you are done.
+2. In a terminal, run `cometbft-mcp init` and type the RPC URL of each node. For each one, `init` reads `/status` and shows the chain, the height and whether the node is synced. A node with voting power becomes a validator, and its consensus address goes into the config. `init` warns you when a node is on another chain. Press Enter when you are done.
 3. `init` then asks for two optional things. The first is a validator that you cannot reach, by its consensus address. The second is a Cosmos SDK REST URL (port 1317, on a sentry or full node) for jail status, slashing margin and upgrades.
 4. `init` shows the config. When you say yes, it writes the config to `~/.config/cometbft-mcp/config.yaml`. Only your user account can read that file.
 5. Run the command that `init` prints for your client, or choose the file in the Claude Desktop extension. Then start a new session.
@@ -154,6 +154,21 @@ RPC URL (Enter when done): http://127.0.0.1:26657
 ```
 
 Like the server, `init` sends only `GET` requests and never asks for keys.
+
+Run `init` in a terminal, such as Terminal or iTerm on macOS. It asks one question at a time, so it needs a terminal that you can type into. It is not an MCP tool, and you cannot run it from inside Claude Code, Claude Desktop or another client. The server itself never writes a config.
+
+#### Run init without Go
+
+If you use only the Claude Desktop extension, you may not have Go. Download the binary for your Mac and run `init` from it:
+
+```bash
+v=$(curl -fsSL https://api.github.com/repos/wookja-0/cometbft-mcp/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+a=$(uname -m | sed s/x86_64/amd64/)
+curl -fsSL "https://github.com/wookja-0/cometbft-mcp/releases/download/v$v/cometbft-mcp_${v}_darwin_$a.tar.gz" | tar xz
+./cometbft-mcp_${v}_darwin_$a/cometbft-mcp init
+```
+
+The binary is not notarized by Apple. If you download the archive with a browser instead, macOS may refuse to open the binary. To allow it, run `xattr -d com.apple.quarantine cometbft-mcp` in the folder of the binary.
 
 ```bash
 cometbft-mcp check   # test the config: print a node_status report without an MCP client
@@ -291,6 +306,7 @@ Versions are what the chains' `/status` and `node_info` reported. ed25519 consen
 
 - **Can it unjail my validator, restart a node or send a transaction?** No. There is no code path that signs or writes. See [How it stays safe](#how-it-stays-safe).
 - **Does it need the RPC of my validator?** No. A validator can be watched by its consensus address alone. Its signatures are read from your sentries, full nodes or a public RPC.
+- **Where do I run `cometbft-mcp init`?** In a terminal, not in your MCP client. See [Connect your nodes](#connect-your-nodes).
 - **I run a validator and two sentries. How do I add them?** Run `cometbft-mcp init` and give it all three RPC URLs. See [Connect your nodes](#connect-your-nodes).
 - **Does it support gno.land?** Not yet. Tendermint2's RPC differs from CometBFT's, and an adapter is planned. For gno.land itself, see [gnoverse/gno-mcp](https://github.com/gnoverse/gno-mcp).
 - **What else is planned?** Jail status for ICS consumer chains, read from the provider chain, and secp256k1 consensus keys.
