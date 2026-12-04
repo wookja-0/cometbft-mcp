@@ -4,7 +4,7 @@
   "display_name": "CometBFT Validator Ops",
   "version": "0.0.0",
   "description": "Read-only health checks for CometBFT and Cosmos SDK nodes and validators: signing, jail risk, stalled consensus and upgrades.",
-  "long_description": "Ask Claude whether a validator is signing, how far it is from downtime jail, why a chain stopped, or whether the fleet is ready for an upgrade. The answers come from your own nodes and the chain's own slashing state.\n\nThe server is read-only by construction: it only sends GET requests to a fixed list of CometBFT and Cosmos SDK endpoints, never signs or broadcasts, never reads key files, and masks peer IP addresses.\n\nOut of the box it watches Cosmos Hub through public endpoints. To watch your own nodes, replace the YAML in the extension settings.",
+  "long_description": "Ask Claude whether a validator is signing, how far it is from downtime jail, why a chain stopped, or whether the fleet is ready for an upgrade. The answers come from your own nodes and the chain's own slashing state.\n\nThe server is read-only by construction: it only sends GET requests to a fixed list of CometBFT and Cosmos SDK endpoints, never signs or broadcasts, never reads key files, and masks peer IP addresses.\n\nOut of the box it watches Cosmos Hub through public endpoints. To watch your own nodes, replace the YAML in the extension settings, or choose a config file written by `cometbft-mcp init`.",
   "author": {
     "name": "wookja-0",
     "url": "https://github.com/wookja-0"
@@ -24,7 +24,7 @@
     "entry_point": "server/cometbft-mcp",
     "mcp_config": {
       "command": "${__dirname}/server/cometbft-mcp",
-      "args": [],
+      "args": ["--config", "${user_config.config_file}"],
       "env": {
         "COMETBFT_MCP_CONFIG_YAML": "${user_config.config_yaml}"
       }
@@ -37,6 +37,12 @@
       "description": "Your nodes' CometBFT RPC URLs and, optionally, a Cosmos SDK REST URL, as one line of YAML. The default watches Cosmos Hub through public endpoints. Format: https://github.com/wookja-0/cometbft-mcp/blob/main/config.example.yaml. It never needs keys.",
       "required": true,
       "default": "{cosmos: {rest: \"https://cosmos-rest.publicnode.com\"}, nodes: [{name: public, role: full, rpc: \"https://cosmos-rpc.publicnode.com:443\"}]}"
+    },
+    "config_file": {
+      "type": "file",
+      "title": "Config file (optional)",
+      "description": "A config file, such as the ~/.config/cometbft-mcp/config.yaml that `cometbft-mcp init` writes. When set, it is used instead of the YAML above. Leave it empty to use the YAML.",
+      "required": false
     }
   },
   "tools": [

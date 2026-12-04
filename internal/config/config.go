@@ -135,13 +135,16 @@ func rejectSecretFields(n *yaml.Node) error {
 
 var nameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 
+// ValidName reports whether s can be a node name.
+func ValidName(s string) bool { return nameRe.MatchString(s) }
+
 func (c *Config) validate() error {
 	if len(c.Nodes) == 0 {
 		return errors.New("config has no nodes")
 	}
 	if c.Cosmos != nil {
 		var err error
-		if c.Cosmos.RESTURL, err = parseURL(c.Cosmos.REST); err != nil {
+		if c.Cosmos.RESTURL, err = ParseURL(c.Cosmos.REST); err != nil {
 			return fmt.Errorf("cosmos.rest: %w", err)
 		}
 	}
@@ -167,7 +170,7 @@ func (c *Config) validate() error {
 		var err error
 		switch {
 		case n.RPC != "":
-			if n.RPCURL, err = parseURL(n.RPC); err != nil {
+			if n.RPCURL, err = ParseURL(n.RPC); err != nil {
 				return fmt.Errorf("%s: rpc: %w", where, err)
 			}
 		case n.Role != RoleValidator || n.ValidatorAddress == "":
@@ -188,7 +191,9 @@ func (c *Config) validate() error {
 	return nil
 }
 
-func parseURL(s string) (*url.URL, error) {
+// ParseURL checks a node or REST URL: http(s), a host, no query, fragment
+// or "..".
+func ParseURL(s string) (*url.URL, error) {
 	if s == "" {
 		return nil, errors.New("required")
 	}

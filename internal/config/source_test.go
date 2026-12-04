@@ -24,6 +24,8 @@ func TestResolvePrecedence(t *testing.T) {
 		{"default under HOME", "/unused", false, map[string]string{"HOME": "/home/op"}, Source{Path: "/home/op/.config/cometbft-mcp/config.yaml"}},
 		{"~ in path env", "/unused", false, map[string]string{EnvPath: "~/.config/cometbft-mcp/config.yaml", "HOME": "/home/op"}, Source{Path: "/home/op/.config/cometbft-mcp/config.yaml"}},
 		{"~ in explicit flag", "~/c.yaml", true, map[string]string{"HOME": "/home/op"}, Source{Path: "/home/op/c.yaml"}},
+		{"empty explicit flag is unset", "", true, map[string]string{EnvInline: inline}, Source{Inline: inline}},
+		{"unfilled extension placeholder is unset", "${user_config.config_file}", true, map[string]string{EnvInline: inline}, Source{Inline: inline}},
 	}
 	for _, c := range cases {
 		if got := Resolve(c.flag, c.explicit, env(c.env)); got != c.want {

@@ -2,6 +2,7 @@
 // validator operators.
 //
 //	cometbft-mcp [--config path] [--reveal-network]   serve MCP over stdio
+//	cometbft-mcp init [--config path]                   write a config interactively
 //	cometbft-mcp check [--config path]                  print node_status once
 //	cometbft-mcp version
 package main
@@ -16,6 +17,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"syscall"
@@ -26,6 +28,7 @@ import (
 	"github.com/wookja-0/cometbft-mcp/internal/config"
 	"github.com/wookja-0/cometbft-mcp/internal/fleet"
 	"github.com/wookja-0/cometbft-mcp/internal/safehttp"
+	"github.com/wookja-0/cometbft-mcp/internal/setup"
 	"github.com/wookja-0/cometbft-mcp/internal/tools"
 )
 
@@ -51,7 +54,7 @@ func main() {
 
 func run(args []string) error {
 	cmd := "serve"
-	if len(args) > 0 && (args[0] == "check" || args[0] == "version") {
+	if len(args) > 0 && (args[0] == "check" || args[0] == "init" || args[0] == "version") {
 		cmd, args = args[0], args[1:]
 	}
 	if cmd == "version" {
@@ -68,7 +71,7 @@ func run(args []string) error {
 		return err
 	}
 	if fs.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q: subcommands (check, version) come before flags", fs.Arg(0))
+		return fmt.Errorf("unexpected argument %q: subcommands (init, check, version) come before flags", fs.Arg(0))
 	}
 
 	if *concurrency < 1 || *concurrency > 32 {
@@ -76,6 +79,9 @@ func run(args []string) error {
 	}
 	explicit := false
 	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "config" })
+	if cmd == "init" {
+		return runInit(*configPath, explicit, *timeout)
+	}
 	src := config.Resolve(*configPath, explicit, os.Getenv)
 	cfg, cfgErr := src.Load()
 	if cfgErr != nil && cmd == "check" {
@@ -115,6 +121,37 @@ func run(args []string) error {
 	return s.Run(ctx, &mcp.StdioTransport{})
 }
 
+// runInit writes a config file with the setup wizard: to --config, else
+// $COMETBFT_MCP_CONFIG, else the default path. Inline YAML is not a file to
+// write, so it is ignored here.
+func runInit(configPath string, explicit bool, timeout time.Duration) error {
+	src := config.Resolve(configPath, explicit, func(k string) string {
+		if k == config.EnvInline {
+			return ""
+		}
+		return os.Getenv(k)
+	})
+	path, err := filepath.Abs(src.Path)
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		exe = "cometbft-mcp"
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	w := &setup.Wizard{
+		In:      os.Stdin,
+		Out:     os.Stdout,
+		Probe:   setup.HTTPProber{HTTP: safehttp.New(safehttp.Options{Timeout: timeout})},
+		Path:    path,
+		Exe:     exe,
+		Timeout: timeout,
+	}
+	return w.Run(ctx)
+}
+
 const exampleConfigURL = "https://github.com/wookja-0/cometbft-mcp/blob/main/config.example.yaml"
 
 // publicExampleConfig watches Cosmos Hub through public endpoints. It is only
@@ -129,7 +166,7 @@ func setupError(src config.Source, err error) error {
 	case src.Inline != "":
 		return fmt.Errorf("the YAML in $%s is invalid. Run `cometbft-mcp check` with the same environment to see why (format: %s), fix it, then restart the MCP server", config.EnvInline, exampleConfigURL)
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("no config file at %s. Create it from %s with your nodes' CometBFT RPC URLs (and optionally a Cosmos REST URL), or put the YAML in $%s, then restart the MCP server. To try it on Cosmos Hub's public endpoints first, set $%s to %s", src.Path, exampleConfigURL, config.EnvInline, config.EnvInline, publicExampleConfig)
+		return fmt.Errorf("no config file at %s. Run `cometbft-mcp init` in a terminal to create it from your nodes' CometBFT RPC URLs, or write it from %s (or put the YAML in $%s), then restart the MCP server. To try it on Cosmos Hub's public endpoints first, set $%s to %s", src.Path, exampleConfigURL, config.EnvInline, config.EnvInline, publicExampleConfig)
 	}
 	return fmt.Errorf("the config file at %s is invalid. Run `cometbft-mcp check --config %s` in a terminal to see why, fix it, then restart the MCP server", src.Path, src.Path)
 }
