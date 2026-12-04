@@ -81,7 +81,7 @@ Use absolute paths, because most clients do not expand `~`. Put it in the config
 ### Other ways to install
 
 - **Binary:** Linux and macOS (amd64/arm64) from [Releases](https://github.com/wookja-0/cometbft-mcp/releases). To check that a file was built by this repository's release workflow, run `gh attestation verify <file> --repo wookja-0/cometbft-mcp`.
-- **Container:** `ghcr.io/wookja-0/cometbft-mcp:0.6.0`, distroless and non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`.
+- **Container:** `ghcr.io/wookja-0/cometbft-mcp:0.6.1`, distroless and non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`.
 - **MCP Registry:** [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/?q=io.github.wookja-0/cometbft-mcp)
 - **Glama:** [glama.ai/mcp/servers/wookja-0/cometbft-mcp](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp)
 
@@ -95,7 +95,7 @@ Use absolute paths, because most clients do not expand `~`. Put it in the config
       "command": "docker",
       "args": ["run", "-i", "--rm",
                "--mount", "type=bind,src=/Users/you/.config/cometbft-mcp/config.yaml,dst=/config/config.yaml,readonly",
-               "ghcr.io/wookja-0/cometbft-mcp:0.6.0"]
+               "ghcr.io/wookja-0/cometbft-mcp:0.6.1"]
     }
   }
 }
@@ -143,8 +143,8 @@ The jail margin comes from the chain's own `x/slashing` counter, computed exactl
    ```
    Without Go, for example if you use only the Claude Desktop extension, download it. On an Intel Mac, use `amd64` instead of `arm64`, and on Linux, `linux` instead of `darwin`. Then run the commands below as `./cometbft-mcp`.
    ```bash
-   curl -fsSL https://github.com/wookja-0/cometbft-mcp/releases/download/v0.6.0/cometbft-mcp_0.6.0_darwin_arm64.tar.gz | tar xz
-   cd cometbft-mcp_0.6.0_darwin_arm64
+   curl -fsSL https://github.com/wookja-0/cometbft-mcp/releases/download/v0.6.1/cometbft-mcp_0.6.1_darwin_arm64.tar.gz | tar xz
+   cd cometbft-mcp_0.6.1_darwin_arm64
    ```
 2. Make the RPC of each node reachable from your computer, for example with an SSH tunnel. See [Reach your nodes](#reach-your-nodes).
 3. Run `cometbft-mcp init` and type the RPC URL of each node. For each one, `init` reads `/status` and shows the chain, the height and whether the node is synced. A node with voting power becomes a validator, and its consensus address goes into the config. `init` warns you when a node is on another chain. Press Enter when you are done.
