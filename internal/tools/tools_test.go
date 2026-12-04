@@ -95,6 +95,43 @@ func TestToolSurface(t *testing.T) {
 	}
 }
 
+// Each description says when NOT to use the tool and which sibling to call
+// instead (AGENTS.md: what / when / returns / NOT), so the model can route
+// between tools that overlap.
+func TestEveryToolSaysWhenNotToUseIt(t *testing.T) {
+	for _, withCosmos := range []bool{false, true} {
+		checkNotClauses(t, withCosmos)
+	}
+}
+
+func checkNotClauses(t *testing.T, withCosmos bool) {
+	cs, _ := session(t, withCosmos)
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, tool := range res.Tools {
+		names[tool.Name] = true
+	}
+	for _, tool := range res.Tools {
+		i := strings.Index(tool.Description, "NOT ")
+		if i < 0 {
+			t.Errorf("%s (cosmos %v): no NOT clause", tool.Name, withCosmos)
+			continue
+		}
+		routed := false
+		for other := range names {
+			if other != tool.Name && strings.Contains(tool.Description[i:], other) {
+				routed = true
+			}
+		}
+		if !routed {
+			t.Errorf("%s (cosmos %v): the NOT clause names no other tool", tool.Name, withCosmos)
+		}
+	}
+}
+
 func TestUnreachableNodeIsAReportNotAnError(t *testing.T) {
 	cs, _ := session(t, false)
 	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "node_status", Arguments: map[string]any{}})
