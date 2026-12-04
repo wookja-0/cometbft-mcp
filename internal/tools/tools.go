@@ -61,7 +61,8 @@ func register(s *mcp.Server, cosmos bool, get func() (*fleet.Fleet, error)) {
 			cond(cosmos, ", jail risk, and the scheduled upgrade", "") + ". " +
 			"Use it first for broad questions (\"is everything ok?\", a daily check); then drill into the nodes it flags with node_status, peer_health or validator_health. " +
 			"Returns an overall level, one line per node with its issues, one summary per validator" + cond(cosmos, ", and the upgrade status", "") + ". " +
-			"Slower than the single-purpose tools on large fleets.",
+			"Slower than the single-purpose tools on large fleets. " +
+			"NOT for one node or one question (is X signing? why did blocks stop? is X synced?): call validator_health, consensus_diagnosis, node_status or peer_health directly.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, *fleet.OverviewReport, error) {
 		f, err := get()
