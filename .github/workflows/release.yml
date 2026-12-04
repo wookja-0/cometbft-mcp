@@ -49,11 +49,25 @@ jobs:
               tar -C dist -czf "dist/$name.tar.gz" "$name"
             done
           done
-          (cd dist && sha256sum *.tar.gz > checksums.txt)
+
+      # Claude Desktop extensions: one per macOS architecture, around the
+      # binaries built above. The official mcpb CLI (pinned in the script)
+      # validates the manifest and packs the bundle.
+      - name: Build Claude Desktop extensions
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          for arch in arm64 amd64; do
+            scripts/build-mcpb.sh "$v" "dist/cometbft-mcp_${v}_darwin_${arch}/cometbft-mcp" \
+              "dist/cometbft-mcp_${v}_darwin_${arch}.mcpb"
+          done
+          (cd dist && sha256sum *.tar.gz *.mcpb > checksums.txt)
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.tar.gz
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.mcpb
 
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -89,7 +103,7 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
-          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/checksums.txt --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.mcpb dist/checksums.txt --clobber
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

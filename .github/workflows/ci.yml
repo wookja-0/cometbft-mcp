@@ -52,3 +52,6 @@ jobs:
       - run: go test -race ./...
       - run: make vuln
       - run: docker build -t cometbft-mcp:ci .
+      # Validates the Claude Desktop extension manifest and packs it, so a
+      # broken manifest fails here rather than in the release.
+      - run: make mcpb VERSION=v0.0.0-ci

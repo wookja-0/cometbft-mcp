@@ -1,0 +1,54 @@
+{
+  "manifest_version": "0.3",
+  "name": "cometbft-mcp",
+  "display_name": "CometBFT Validator Ops",
+  "version": "0.0.0",
+  "description": "Read-only health checks for CometBFT and Cosmos SDK nodes and validators: signing, jail risk, stalled consensus and upgrades.",
+  "long_description": "Ask Claude whether a validator is signing, how far it is from downtime jail, why a chain stopped, or whether the fleet is ready for an upgrade. The answers come from your own nodes and the chain's own slashing state.\n\nThe server is read-only by construction: it only sends GET requests to a fixed list of CometBFT and Cosmos SDK endpoints, never signs or broadcasts, never reads key files, and masks peer IP addresses.\n\nOut of the box it watches Cosmos Hub through public endpoints. To watch your own nodes, replace the YAML in the extension settings.",
+  "author": {
+    "name": "wookja-0",
+    "url": "https://github.com/wookja-0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wookja-0/cometbft-mcp"
+  },
+  "homepage": "https://github.com/wookja-0/cometbft-mcp",
+  "documentation": "https://github.com/wookja-0/cometbft-mcp#readme",
+  "support": "https://github.com/wookja-0/cometbft-mcp/issues",
+  "icon": "icon.png",
+  "license": "Apache-2.0",
+  "keywords": ["cometbft", "cosmos", "validator", "blockchain", "devops", "sre", "monitoring"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/cometbft-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/cometbft-mcp",
+      "args": [],
+      "env": {
+        "COMETBFT_MCP_CONFIG_YAML": "${user_config.config_yaml}"
+      }
+    }
+  },
+  "user_config": {
+    "config_yaml": {
+      "type": "string",
+      "title": "Nodes (YAML on one line)",
+      "description": "Your nodes' CometBFT RPC URLs and, optionally, a Cosmos SDK REST URL, as one line of YAML. The default watches Cosmos Hub through public endpoints. Format: https://github.com/wookja-0/cometbft-mcp/blob/main/config.example.yaml. It never needs keys.",
+      "required": true,
+      "default": "{cosmos: {rest: \"https://cosmos-rest.publicnode.com\"}, nodes: [{name: public, role: full, rpc: \"https://cosmos-rpc.publicnode.com:443\"}]}"
+    }
+  },
+  "tools": [
+    { "name": "fleet_overview", "description": "Health of every configured node and validator in one call." },
+    { "name": "node_status", "description": "Whether each node is synced and following the chain head." },
+    { "name": "peer_health", "description": "Peer counts and sentry topology, with addresses masked." },
+    { "name": "validator_health", "description": "Whether a validator is signing, and how far it is from downtime jail." },
+    { "name": "consensus_diagnosis", "description": "Why blocks stopped: who is not voting in the current round." },
+    { "name": "upgrade_readiness", "description": "The scheduled upgrade, its ETA, and version skew across nodes." }
+  ],
+  "prompts_generated": true,
+  "compatibility": {
+    "platforms": ["darwin"]
+  }
+}
