@@ -66,4 +66,4 @@ go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets
 
 ## Releasing
 
-Bump `version` and the image tag in `server.json` (and, in README, the image tag and the version in the binary download under "Connect your nodes"), then push a `vX.Y.Z` tag. `.github/workflows/release.yml` checks they agree, tests, builds binaries, the Claude Desktop extensions (`.mcpb`, macOS arm64 and amd64) and the multi-arch image with provenance attestations, creates the GitHub release, and publishes `server.json` to the MCP Registry over GitHub OIDC.
+Bump `version` and the image tag in `server.json` (and, in README, the image tag and the version in the binary download under "Connect your nodes"; release.yml checks all of them), then push a `vX.Y.Z` tag. `.github/workflows/release.yml` checks they agree, tests, builds binaries, the Claude Desktop extensions (`.mcpb`, macOS arm64 and amd64) and the multi-arch image with provenance attestations, creates the GitHub release, and publishes `server.json` to the MCP Registry over GitHub OIDC.

@@ -30,6 +30,10 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           test "$(jq -r .version server.json)" = "$v"
           test "$(jq -r '.packages[0].identifier' server.json)" = "$IMAGE:$v"
+          # README pins the image tag and the binary download to the release.
+          if grep -Eo 'cometbft-mcp:[0-9]+\.[0-9]+\.[0-9]+|releases/download/v[0-9.]+/cometbft-mcp_[0-9.]+_' README.md | grep -Ev "cometbft-mcp:$v\$|releases/download/v$v/cometbft-mcp_${v}_\$"; then
+            echo "README pins a version other than $v" >&2; exit 1
+          fi
 
       - run: make lint
       - run: go test -race ./...
