@@ -142,7 +142,7 @@ The jail margin comes from the chain's own `x/slashing` counter, computed exactl
    curl -fsSL https://github.com/wookja-0/cometbft-mcp/releases/download/v0.6.0/cometbft-mcp_0.6.0_darwin_arm64.tar.gz | tar xz
    cd cometbft-mcp_0.6.0_darwin_arm64
    ```
-2. Make the RPC of each node reachable from your computer. CometBFT binds RPC to `127.0.0.1` by default, so an SSH tunnel needs no change on the node: `ssh -N -L 36657:127.0.0.1:26657 val-1`. Give each node its own local port.
+2. Make the RPC of each node reachable from your computer, for example with an SSH tunnel. See [Reach your nodes](#reach-your-nodes).
 3. Run `cometbft-mcp init` and type the RPC URL of each node. For each one, `init` reads `/status` and shows the chain, the height and whether the node is synced. A node with voting power becomes a validator, and its consensus address goes into the config. `init` warns you when a node is on another chain. Press Enter when you are done.
 4. Optionally, add a validator that you cannot reach, by its consensus address, and a Cosmos SDK REST URL (port 1317, on a sentry or full node) for jail status, slashing margin and upgrades.
 5. `init` shows the config. When you say yes, it writes the config to `~/.config/cometbft-mcp/config.yaml`. Only your user account can read that file.
@@ -180,6 +180,32 @@ If a node shows an error code:
 | `no_slashing_module` / `no_gov_v1` (ok) | The chain does not have that module, e.g. an ICS consumer or an authority-run chain | Nothing: those checks do not apply there |
 | `rest_not_found` / `no_signing_info` | The chain does not know the address | That `validator_address` is the **consensus** address, not `cosmos1…` / `cosmosvaloper1…` |
 | `watched by validator_address only` | A node tool was called for a validator without `rpc` | Expected: only `validator_health` works for it |
+
+### Reach your nodes
+
+The server runs on your computer and reads your nodes over HTTP. It does not open SSH connections, because it never touches your SSH keys. So the RPC of your nodes must be reachable while you use it, and that includes the Claude Desktop extension. Choose one of these ways:
+
+- **No SSH: watch your validator through a public RPC.** Signing, jail risk, halts and upgrades are judged from chain data, so a public RPC and the consensus address of your validator are enough. You do not see the sync status or the peers of your own nodes this way.
+  ```yaml
+  {cosmos: {rest: "https://cosmos-rest.publicnode.com"}, nodes: [{name: public, role: full, rpc: "https://cosmos-rpc.publicnode.com:443"}, {name: my-validator, role: validator, validator_address: "cosmosvalcons1..."}]}
+  ```
+- **An SSH tunnel that reconnects.** CometBFT binds RPC to `127.0.0.1` by default, so a tunnel needs no change on the node. Add one `Host` block per node to `~/.ssh/config`, each with its own local port:
+  ```
+  Host sentry-1
+    HostName sentry-1.example.com
+    LocalForward 26657 127.0.0.1:26657
+    LocalForward 1317 127.0.0.1:1317
+    ServerAliveInterval 30
+    ExitOnForwardFailure yes
+  ```
+  Then keep it open with [autossh](https://www.harding.motd.ca/autossh/) (`brew install autossh` or `apt install autossh`). It starts ssh again when the connection drops or the node restarts:
+  ```bash
+  AUTOSSH_GATETIME=0 autossh -M 0 -f -N sentry-1
+  ```
+  Run it again after your computer restarts. `ssh -N sentry-1` in a terminal also works, until the connection drops.
+- **A VPN** such as Tailscale, WireGuard or your company's VPN. Set `laddr` under `[rpc]` in the node's `config.toml` to its VPN address, allow the port only from the VPN, and put that address in the config.
+
+Do not open RPC ports to the internet for this.
 
 ### Write the config yourself
 
@@ -297,6 +323,7 @@ Versions are what the chains' `/status` and `node_info` reported. ed25519 consen
 ## Questions
 
 - **Can it unjail my validator, restart a node or send a transaction?** No. There is no code path that signs or writes. See [How it stays safe](#how-it-stays-safe).
+- **Do I have to keep an SSH tunnel open?** Only to see your own nodes. To watch whether your validator signs and how close it is to jail, a public RPC is enough. See [Reach your nodes](#reach-your-nodes).
 - **Does it need the RPC of my validator?** No. A validator can be watched by its consensus address alone. Its signatures are read from your sentries, full nodes or a public RPC.
 - **Where do I run `cometbft-mcp init`?** In a terminal, not in your MCP client. See [Connect your nodes](#connect-your-nodes).
 - **I run a validator and two sentries. How do I add them?** Run `cometbft-mcp init` and give it all three RPC URLs. See [Connect your nodes](#connect-your-nodes).
