@@ -305,24 +305,24 @@ The server is built so that it **cannot** do damage, rather than promising that 
 
 ## Compatibility
 
-Tested on 2026-11-06 against 11 mainnets through public endpoints, read-only (`test/mainnet/`). Each result was cross-checked against the chain's own state: the `x/slashing` miss counter and threshold, jailed, tombstoned and bonded status, the consensus address and the rank in the active set.
+Smoke-tested on 2026-12-04 against 10 mainnets through public endpoints, read-only (`test/mainnet/`). On 2026-11-06, each result was also cross-checked against the chain's own state: the `x/slashing` miss counter and threshold, jailed, tombstoned and bonded status, the consensus address and the rank in the active set.
 
 | Chain | CometBFT | Cosmos SDK | Notes |
 |---|---|---|---|
-| Cosmos Hub | 0.38.25 | 0.53.8 | 180 active / 640+ staking validators |
-| Osmosis | 0.38.22 | 0.50.14 | |
+| Cosmos Hub | 0.38.26 | 0.53.9-rc1 | 180 active / 640+ staking validators |
+| Osmosis | 0.38.17 | 0.50.14 | |
 | Celestia | 0.38.17 | 0.52.12 | |
 | dYdX | 0.38.5 | 0.50.6 | ~1 s blocks |
 | Injective | 1.0.1 | 0.50.15 | |
 | Neutron | 0.38.19 | 0.53.4 | |
-| Akash | 0.38.19 | 0.53.7 | |
+| Akash | 0.38.26 | 0.53.8 | |
 | Juno | 0.38.22 | 0.53.7 | |
 | Kava | 0.37.16 | 0.47.15 | |
 | Noble | 0.38.19 | 0.50.14 | No `x/gov` (authority-run): the upgrade plan is checked, proposals are not |
-| Stride | 0.39.0 | 0.54.3 | ICS consumer, no `x/slashing`: judged on signing alone. Out of the smoke test since its public RPCs went offline (2026-11-27) |
+| Stride | 0.39.0 | 0.54.3 | Tested 2026-11-06. ICS consumer, no `x/slashing`: judged on signing alone. Out of the smoke test since its public RPCs went offline (2026-11-27) |
 | localnet (simd) | 0.39.4 | 0.54.4 | e2e: downtime, jail + unjail, upgrade, halt |
 
-Versions are what the chains' `/status` and `node_info` reported. ed25519 consensus keys only. Not supported: Tendermint2 (gno.land).
+Versions are what the public endpoints' `/status` and `node_info` reported, without vendor suffixes; nodes behind one endpoint can differ. ed25519 consensus keys only. Not supported: Tendermint2 (gno.land).
 
 ## Questions
 
