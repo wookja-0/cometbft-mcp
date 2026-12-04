@@ -46,10 +46,11 @@ The buttons and the Claude Desktop extension start with Cosmos Hub's public endp
 [![Add to Cursor](https://img.shields.io/badge/Add%20to-Cursor-000000?logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=cometbft&config=eyJjb21tYW5kIjoiZG9ja2VyIiwiYXJncyI6WyJydW4iLCItaSIsIi0tcm0iLCItZSIsIkNPTUVUQkZUX01DUF9DT05GSUdfWUFNTCIsImdoY3IuaW8vd29va2phLTAvY29tZXRiZnQtbWNwOmxhdGVzdCJdLCJlbnYiOnsiQ09NRVRCRlRfTUNQX0NPTkZJR19ZQU1MIjoie2Nvc21vczoge3Jlc3Q6IFwiaHR0cHM6Ly9jb3Ntb3MtcmVzdC5wdWJsaWNub2RlLmNvbVwifSwgbm9kZXM6IFt7bmFtZTogcHVibGljLCByb2xlOiBmdWxsLCBycGM6IFwiaHR0cHM6Ly9jb3Ntb3MtcnBjLnB1YmxpY25vZGUuY29tOjQ0M1wifV19In19) [![Install in VS Code](https://img.shields.io/badge/Install%20in-VS%20Code-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=cometbft&config=%7B%22command%22%3A%22docker%22%2C%22args%22%3A%5B%22run%22%2C%22-i%22%2C%22--rm%22%2C%22-e%22%2C%22COMETBFT_MCP_CONFIG_YAML%22%2C%22ghcr.io%2Fwookja-0%2Fcometbft-mcp%3Alatest%22%5D%2C%22env%22%3A%7B%22COMETBFT_MCP_CONFIG_YAML%22%3A%22%7Bcosmos%3A%20%7Brest%3A%20%5C%22https%3A%2F%2Fcosmos-rest.publicnode.com%5C%22%7D%2C%20nodes%3A%20%5B%7Bname%3A%20public%2C%20role%3A%20full%2C%20rpc%3A%20%5C%22https%3A%2F%2Fcosmos-rpc.publicnode.com%3A443%5C%22%7D%5D%7D%22%7D%7D) [![Claude Desktop extension](https://img.shields.io/badge/Claude%20Desktop-.mcpb-D97757?logo=claude&logoColor=white)](https://github.com/wookja-0/cometbft-mcp/releases/latest)
 
 - **Cursor and VS Code:** the buttons add the server as a Docker container (`ghcr.io/wookja-0/cometbft-mcp:latest`). You need Docker running.
-- **Claude Desktop (macOS):** download `cometbft-mcp_<version>_darwin_arm64.mcpb` (Apple silicon) or `…_darwin_amd64.mcpb` (Intel) from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest) and open it. You do not need Go or Docker. The node list is a setting of the extension.
+- **Claude Desktop (macOS):** download `cometbft-mcp_<version>_darwin_arm64.mcpb` (Apple silicon) or `…_darwin_amd64.mcpb` (Intel) from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest) and open it. You do not need Go or Docker. In the extension's settings, the node list is one line of YAML, or a **Config file** written by [`cometbft-mcp init`](#watch-your-own-nodes).
 - **Claude Code:**
   ```bash
   go install github.com/wookja-0/cometbft-mcp/cmd/cometbft-mcp@latest
+  cometbft-mcp init    # asks for your nodes' RPC URLs and writes the config
   claude mcp add cometbft -s user -- cometbft-mcp --config "$HOME/.config/cometbft-mcp/config.yaml"
   ```
   To try it first without a config file, use the public Cosmos Hub config inline:
@@ -133,7 +134,25 @@ The jail margin comes from the chain's own `x/slashing` counter, computed exactl
 
 ## Watch your own nodes
 
-The config lists your nodes. It has no place for keys, mnemonics or tokens, and fields that look like secrets are rejected. Start from the commented [`config.example.yaml`](config.example.yaml):
+The config lists your nodes. It has no place for keys, mnemonics or tokens, and fields that look like secrets are rejected.
+
+The quickest way to write it is `cometbft-mcp init`. You type each node's RPC URL. It reads the node's status, fills in the chain, the role and the validator's consensus address, and warns if a node is on another chain. It shows the config, asks before writing `~/.config/cometbft-mcp/config.yaml` (or the `--config` path) readable only by you, and prints the command to register the server with Claude Code, Claude Desktop or any other client. Like the server, it only sends GET requests and never asks for keys.
+
+```text
+$ cometbft-mcp init
+RPC URL (Enter when done): http://127.0.0.1:36657
+  Chain cosmoshub-4, height 34168521, synced, validator with voting power 1203411.
+  Role: validator, sentry or full [validator]:
+  Consensus address 4F8E1D4E0B1C33F3B6F1E7B2B5E0C6A1D2E3F4A5 (from its status).
+  Name [validator]: val-1
+RPC URL (Enter when done): http://127.0.0.1:26657
+  Chain cosmoshub-4, height 34168521, synced, no voting power.
+  Role: validator, sentry or full [full]: sentry
+  Name [sentry]: sentry-1
+…
+```
+
+To write it by hand, start from the commented [`config.example.yaml`](config.example.yaml):
 
 ```yaml
 # Optional: the Cosmos SDK layer (jail status, slashing margin, upgrades, monikers).
@@ -167,11 +186,14 @@ nodes:
 **Where the config comes from**, first match wins:
 
 1. `--config <path>`
-2. `$COMETBFT_MCP_CONFIG_YAML`: the YAML itself, for places that take environment variables but not files (containers, hosted MCP runners, the Claude Desktop extension). Flow style fits on one line.
+2. `$COMETBFT_MCP_CONFIG_YAML`: the YAML itself, for places that take environment variables but not files (containers, hosted MCP runners, the Claude Desktop extension). Flow style fits on one line, any number of nodes included:
+   ```yaml
+   {cosmos: {rest: "http://127.0.0.1:1317"}, nodes: [{name: sentry-1, role: sentry, rpc: "http://127.0.0.1:26657"}, {name: val-1, role: validator, rpc: "http://127.0.0.1:36657", validator_address: "cosmosvalcons1..."}]}
+   ```
 3. `$COMETBFT_MCP_CONFIG`: a path
 4. `~/.config/cometbft-mcp/config.yaml`
 
-`cometbft-mcp check` prints a `node_status` report in the terminal, without an MCP client, so you can test a config. Without a usable config the server still starts: its tools and prompts stay listed, and each call explains what to create. Fix the config and restart the MCP server.
+An empty `--config` counts as unset. `cometbft-mcp check` prints a `node_status` report in the terminal, without an MCP client, so you can test a config. Without a usable config the server still starts: its tools and prompts stay listed, and each call explains what to create. Fix the config and restart the MCP server.
 
 | Flag | Default | |
 |---|---|---|

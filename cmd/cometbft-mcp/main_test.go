@@ -12,7 +12,7 @@ import (
 func TestSetupErrorMissingFile(t *testing.T) {
 	_, err := config.Load(filepath.Join(t.TempDir(), "missing.yaml"))
 	got := setupError(config.Source{Path: "/home/op/.config/cometbft-mcp/config.yaml"}, err).Error()
-	if !strings.Contains(got, "no config file at /home/op/.config/cometbft-mcp/config.yaml") || !strings.Contains(got, exampleConfigURL) {
+	if !strings.Contains(got, "no config file at /home/op/.config/cometbft-mcp/config.yaml") || !strings.Contains(got, "cometbft-mcp init") || !strings.Contains(got, exampleConfigURL) {
 		t.Fatalf("got %q", got)
 	}
 	// Hosted runners (Glama's Try in Browser) start without a config: the
@@ -56,7 +56,7 @@ func TestSetupErrorInlineNeverEchoesContent(t *testing.T) {
 // Flags go after the subcommand; anything left over is a mistake, not a
 // reason to start serving MCP on a terminal and wait on stdin.
 func TestStrayArgumentsAreRejected(t *testing.T) {
-	for _, args := range [][]string{{"--config", "x.yaml", "check"}, {"chek"}} {
+	for _, args := range [][]string{{"--config", "x.yaml", "check"}, {"chek"}, {"init", "extra"}} {
 		err := run(args)
 		if err == nil || !strings.Contains(err.Error(), "unexpected argument") {
 			t.Fatalf("run(%q) = %v", args, err)

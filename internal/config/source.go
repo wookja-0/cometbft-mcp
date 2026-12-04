@@ -21,8 +21,13 @@ type Source struct {
 // Resolve picks the config source. An explicit --config path wins; then
 // inline YAML from $COMETBFT_MCP_CONFIG_YAML; then $COMETBFT_MCP_CONFIG; then
 // the default path. getenv is os.Getenv outside tests.
+//
+// An empty --config counts as unset, as does an unfilled ${user_config.…}
+// placeholder: a Claude Desktop extension passes its optional "Config file"
+// setting as --config, and the MCPB spec does not say what an unset value
+// becomes.
 func Resolve(flagPath string, explicit bool, getenv func(string) string) Source {
-	if explicit {
+	if explicit && strings.TrimSpace(flagPath) != "" && !strings.HasPrefix(flagPath, "${user_config.") {
 		return Source{Path: expandHome(flagPath, getenv)}
 	}
 	if y := getenv(EnvInline); strings.TrimSpace(y) != "" {

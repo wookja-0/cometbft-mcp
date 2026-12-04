@@ -21,7 +21,8 @@ go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets
 
 | Path | What |
 |---|---|
-| `cmd/cometbft-mcp/` | flags, `check` / `version` subcommands, stdio server |
+| `cmd/cometbft-mcp/` | flags, `init` / `check` / `version` subcommands, stdio server |
+| `internal/setup/` | the `init` wizard: probes nodes over `safehttp`, prints only format-checked values, writes the config 0600 |
 | `internal/safehttp/` | **the security boundary**: allowlisted GET-only client |
 | `internal/source/comet/` | CometBFT RPC decoding (own structs, no cometbft dependency); fixtures in `testdata/` are real localnet responses |
 | `internal/source/cosmos/` | Cosmos SDK REST decoding: slashing, staking, upgrade, gov (no cosmos-sdk dependency) |
