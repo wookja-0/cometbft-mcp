@@ -11,6 +11,7 @@ make test          # unit tests (no network)
 make lint          # go vet + gofmt
 make vuln          # govulncheck (CI and release run it; a stale Go toolchain fails here)
 make build         # bin/cometbft-mcp
+make mcpb          # dist/cometbft-mcp.mcpb, the Claude Desktop extension for this Mac
 make localnet-up   # 4 validators + 1 sentry in Docker (localnet/)
 make e2e           # MCP over stdio against the localnet (downtime, jail + unjail, upgrade proposal, chain halt; mutates chain state)
 go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets' public endpoints (~2 min)
@@ -30,6 +31,7 @@ go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets
 | `internal/config/` | YAML config, strict fields, secret-field rejection |
 | `internal/address/` | hex / bech32 valcons consensus addresses |
 | `internal/tools/` | MCP tool registration and descriptions |
+| `mcpb/manifest.json` | Claude Desktop extension manifest; `scripts/build-mcpb.sh` packs it around a binary with the pinned official `mcpb` CLI (`make mcpb` for this Mac; `release.yml` builds one per macOS architecture) |
 | `localnet/` | simd Dockerfile, genesis/topology setup, compose; `gen-config.sh` writes the (gitignored) MCP config from the running nodes |
 | `docs/logo/` | brand assets: `icon.svg` (rounded) and `icon-square.svg`, PNG exports, `logo-dark.png` / `logo-light.png` (README header, matched to GitHub's dark and light backgrounds), `social-preview.png` (GitHub social preview, 1280×640) |
 | `docs/demo/` | README demo: `demo.sh` (live scenario), `mcpcall` (calls one tool over stdio), `frame.py` (window frame); see the header of `demo.sh` |
@@ -63,4 +65,4 @@ go test -tags mainnet -v ./test/mainnet/   # read-only smoke test on 10 mainnets
 
 ## Releasing
 
-Bump `version` and the image tag in `server.json` (and the image tag in README), then push a `vX.Y.Z` tag. `.github/workflows/release.yml` checks they agree, tests, builds binaries and the multi-arch image with provenance attestations, creates the GitHub release, and publishes `server.json` to the MCP Registry over GitHub OIDC.
+Bump `version` and the image tag in `server.json` (and the image tag in README), then push a `vX.Y.Z` tag. `.github/workflows/release.yml` checks they agree, tests, builds binaries, the Claude Desktop extensions (`.mcpb`, macOS arm64 and amd64) and the multi-arch image with provenance attestations, creates the GitHub release, and publishes `server.json` to the MCP Registry over GitHub OIDC.
