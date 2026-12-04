@@ -16,14 +16,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
 </p>
 
-<p align="center"><b>A read-only MCP server for CometBFT node and validator operators.</b></p>
+<p align="center"><b>Ask your AI agent how your validators are doing — without giving it the keys.</b></p>
 
-Ask your agent *"Is my validator signing?"*, *"How close is it to jail?"*, *"Why did the chain stop?"* or *"Are we ready for the upgrade?"* and get an answer grounded in your own nodes and the chain's own slashing state — judged the way an operator would judge them, and unable to change anything.
+cometbft-mcp lets an AI agent check on [CometBFT](https://cometbft.com) nodes and validators. CometBFT is the consensus engine behind Cosmos Hub and most [Cosmos SDK](https://docs.cosmos.network) chains. A validator signs every block, and a validator that misses too many gets jailed: it stops earning and can be slashed.
 
-Works with any CometBFT chain (Cosmos Hub, Osmosis, any Cosmos SDK chain, non-SDK CometBFT apps) and any MCP client (Claude Code, Claude Desktop, Cursor, VS Code, Codex, Gemini CLI, …).
-
-> [!WARNING]
-> Early release (v0.4). The tool API may still change.
+This is a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server. MCP is the standard that lets apps such as Claude, Cursor and VS Code use outside tools. cometbft-mcp reads your nodes and the chain, judges what it reads the way an operator would, and can't change anything.
 
 <p align="center">
   <img src="docs/demo.gif" width="900" alt="Demo: a fleet check comes back ok; val3 goes down and validator_health reports 19 more misses until downtime jail; val2 goes down too and consensus_diagnosis reports no_quorum, naming val3 and val2">
@@ -31,188 +28,65 @@ Works with any CometBFT chain (Cosmos Hub, Osmosis, any Cosmos SDK chain, non-SD
   <sub>Real tool output against the bundled localnet — nodes are actually stopped; waits are compressed. <a href="docs/demo/demo.sh">Reproduce it</a>.</sub>
 </p>
 
-**Contents:** [What you can ask](#what-you-can-ask) · [Quick start](#quick-start-1-minute-public-rpc) · [Install](#install) · [Connect a client](#connect-a-client) · [Configuration](#configuration) · [Tools](#tools) · [Security model](#security-model) · [How it decides](#how-it-decides) · [Troubleshooting](#troubleshooting) · [FAQ](#faq) · [Development](#development)
+**Contents:** [Before you install](#before-you-install) · [Install](#install) · [Try it](#try-it) · [Watch your own nodes](#watch-your-own-nodes) · [Tools](#tools) · [Security model](#security-model) · [How it decides](#how-it-decides) · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Questions](#questions)
 
-## What you can ask
+## Before you install
 
-Real output from the bundled local network.
-
-### Is my validator signing — and how far is it from jail?
-
-> *"Is val3 signing? How long until it gets jailed?"*
-
-```
-val3 [critical]: signed 26/30 blocks (88–117), missed 4 (13.33%), 4 missed in a row at the head;
-21 more misses until downtime jail (~37s at the current rate)
-```
-
-Read from commit signatures (works while the validator itself is down) and the chain's own `x/slashing` counter, with the jail threshold computed exactly as the SDK does.
-
-### Why did blocks stop?
-
-> *"The chain isn't producing blocks. Why?"*
-
-```
-height 115 round 0 (Prevote) for 60s [critical]: prevotes 50.1%, precommits 0.0% of power —
-no_quorum; not voting: val3, val2
-```
-
-Tells *"not enough voting power online — and who is missing"* apart from *"validators online but not committing"* (an upgrade halt, an app hash error). The 50.1% is not a typo: `val2` had been slashed 1% for downtime earlier in the run.
-
-### Are we ready for the upgrade?
-
-> *"Is there an upgrade coming? Are all nodes on the same version?"*
-
-```
-localnet-1 [ok]: upgrade <untrusted>v2-e2e</untrusted> at height 10000000 in ~164d20h (9999969 blocks)
-```
-
-The `x/upgrade` plan with an ETA from the measured block time, upgrade proposals still in voting, and version skew across nodes. `<untrusted>` marks text that came from the chain — here a governance proposal — so the agent treats it as data.
-
-### Is everything ok?
-
-> *"Run a daily check"* — or use the `daily_check` prompt.
-
-```
-[critical] 5 nodes (4 ok, 1 critical), 4 validators (3 ok, 1 critical); localnet-1 [ok]: no upgrade scheduled — needs attention: val3
-```
-
-Also: *"Is val0 really behind its sentry?"* (`peer_health` flags validators with public-address peers), *"Is any node falling behind?"*, and `incident_triage` for an evidence-first diagnosis of one node.
-
-## Quick start (1 minute, public RPC)
-
-No access to your nodes needed: point it at a public RPC and watch any validator by its consensus address.
-
-```bash
-go install github.com/wookja-0/cometbft-mcp/cmd/cometbft-mcp@latest
-
-cat > hub.yaml <<'EOF'
-cosmos:
-  rest: https://cosmos-rest.publicnode.com
-nodes:
-  - name: public
-    role: full
-    rpc: https://cosmos-rpc.publicnode.com:443
-  - name: my-validator
-    role: validator
-    validator_address: cosmosvalcons1...   # yours, or any validator's
-EOF
-
-cometbft-mcp check --config hub.yaml
-claude mcp add cometbft -- cometbft-mcp --config "$PWD/hub.yaml" --concurrency 8
-```
-
-Then ask: *"Is my-validator signing? How far is it from jail?"*
-
-`validator_address` is the **consensus** address (`…valcons1…` or 40-char hex), not a wallet (`cosmos1…`) or operator (`cosmosvaloper1…`) address. Get it with `<appd> comet show-address` on the validator, from `/status` → `validator_info.address`, or from an explorer.
+- **It only reads.** It sends `GET` requests to a fixed list of CometBFT and Cosmos SDK endpoints. It cannot sign, broadcast, unjail, restart or reconfigure anything, and it never reads key files. See the [security model](#security-model).
+- **It needs your nodes' RPC.** Reach it through `localhost`, an SSH tunnel or a private network. Do not open RPC ports to the internet for this.
+- **What it reads goes to your AI provider.** Tool results pass through your MCP client to the model: node names, heights, validator addresses, peer counts. Peer IPs and node IDs are masked. For production nodes, check with your organization first.
+- **Public RPCs limit requests.** When one refuses a request, the result says `unknown`. It never guesses.
+- **Chains:** CometBFT 0.37 to 1.0 with ed25519 consensus keys. Not gno.land (Tendermint2) yet. See [Compatibility](#compatibility).
+- **Early release (v0.x).** The tool API may still change.
 
 ## Install
 
-| Method | |
+The buttons and the Claude Desktop extension start with Cosmos Hub's public endpoints, so you can try it before you point it at your own nodes.
+
+[![Add to Cursor](https://img.shields.io/badge/Add%20to-Cursor-000000?logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=cometbft&config=eyJjb21tYW5kIjoiZG9ja2VyIiwiYXJncyI6WyJydW4iLCItaSIsIi0tcm0iLCItZSIsIkNPTUVUQkZUX01DUF9DT05GSUdfWUFNTCIsImdoY3IuaW8vd29va2phLTAvY29tZXRiZnQtbWNwOmxhdGVzdCJdLCJlbnYiOnsiQ09NRVRCRlRfTUNQX0NPTkZJR19ZQU1MIjoie2Nvc21vczoge3Jlc3Q6IFwiaHR0cHM6Ly9jb3Ntb3MtcmVzdC5wdWJsaWNub2RlLmNvbVwifSwgbm9kZXM6IFt7bmFtZTogcHVibGljLCByb2xlOiBmdWxsLCBycGM6IFwiaHR0cHM6Ly9jb3Ntb3MtcnBjLnB1YmxpY25vZGUuY29tOjQ0M1wifV19In19) [![Install in VS Code](https://img.shields.io/badge/Install%20in-VS%20Code-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=cometbft&config=%7B%22command%22%3A%22docker%22%2C%22args%22%3A%5B%22run%22%2C%22-i%22%2C%22--rm%22%2C%22-e%22%2C%22COMETBFT_MCP_CONFIG_YAML%22%2C%22ghcr.io%2Fwookja-0%2Fcometbft-mcp%3Alatest%22%5D%2C%22env%22%3A%7B%22COMETBFT_MCP_CONFIG_YAML%22%3A%22%7Bcosmos%3A%20%7Brest%3A%20%5C%22https%3A%2F%2Fcosmos-rest.publicnode.com%5C%22%7D%2C%20nodes%3A%20%5B%7Bname%3A%20public%2C%20role%3A%20full%2C%20rpc%3A%20%5C%22https%3A%2F%2Fcosmos-rpc.publicnode.com%3A443%5C%22%7D%5D%7D%22%7D%7D) [![Claude Desktop extension](https://img.shields.io/badge/Claude%20Desktop-.mcpb-D97757?logo=claude&logoColor=white)](https://github.com/wookja-0/cometbft-mcp/releases/latest)
+
+- **Cursor and VS Code:** the buttons add the server as a Docker container (`ghcr.io/wookja-0/cometbft-mcp:latest`). You need Docker running.
+- **Claude Desktop (macOS):** download `cometbft-mcp_<version>_darwin_arm64.mcpb` (Apple silicon) or `…_darwin_amd64.mcpb` (Intel) from the [latest release](https://github.com/wookja-0/cometbft-mcp/releases/latest) and open it. You do not need Go or Docker. The node list is a setting of the extension.
+- **Claude Code:**
+  ```bash
+  go install github.com/wookja-0/cometbft-mcp/cmd/cometbft-mcp@latest
+  claude mcp add cometbft -s user -- cometbft-mcp --config "$HOME/.config/cometbft-mcp/config.yaml"
+  ```
+  To try it first without a config file, use the public Cosmos Hub config inline:
+  ```bash
+  claude mcp add cometbft -s user -e COMETBFT_MCP_CONFIG_YAML='{cosmos: {rest: "https://cosmos-rest.publicnode.com"}, nodes: [{name: public, role: full, rpc: "https://cosmos-rpc.publicnode.com:443"}]}' -- cometbft-mcp
+  ```
+
+Other MCP clients use this configuration:
+
+```json
+{
+  "mcpServers": {
+    "cometbft": {
+      "command": "cometbft-mcp",
+      "args": ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
+    }
+  }
+}
+```
+
+Use absolute paths: most clients do not expand `~`. Put it in the configuration file of your client:
+
+- Claude Desktop: `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS. Restart the app after you edit it.
+- Cursor: `~/.cursor/mcp.json` for all projects.
+- VS Code: `.vscode/mcp.json`, with `"servers"` instead of `"mcpServers"` and `"type": "stdio"` in the server.
+- Codex CLI: `~/.codex/config.toml`, as `[mcp_servers.cometbft]` with `command` and `args`.
+- Gemini CLI: `~/.gemini/settings.json`.
+
+| Other ways to get it | |
 |---|---|
 | **Binary** | Linux and macOS (amd64/arm64) from [Releases](https://github.com/wookja-0/cometbft-mcp/releases), with build-provenance attestations: `gh attestation verify <file> --repo wookja-0/cometbft-mcp` |
-| **Go** | `go install github.com/wookja-0/cometbft-mcp/cmd/cometbft-mcp@latest` |
-| **Container** | `ghcr.io/wookja-0/cometbft-mcp` — distroless, non-root; the only host access it needs is your config, mounted read-only |
-| **MCP Registry** | listed as [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wookja-0/cometbft-mcp) |
+| **Container** | `ghcr.io/wookja-0/cometbft-mcp:0.4.6` — distroless, non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`. |
+| **MCP Registry** | [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wookja-0/cometbft-mcp) |
 | **Glama** | [glama.ai/mcp/servers/wookja-0/cometbft-mcp](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp) |
 
-[![cometbft-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp/badges/card.svg)](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp)
-
-## Connect a client
-
-Use absolute paths: most clients do not expand `~`.
-
 <details>
-<summary><b>Claude Code</b></summary>
-
-```bash
-claude mcp add cometbft -- cometbft-mcp --config /Users/you/.config/cometbft-mcp/config.yaml
-```
-</details>
-
-<details>
-<summary><b>Claude Desktop</b></summary>
-
-`~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
-
-```json
-{
-  "mcpServers": {
-    "cometbft": {
-      "command": "cometbft-mcp",
-      "args": ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
-    }
-  }
-}
-```
-</details>
-
-<details>
-<summary><b>Cursor</b></summary>
-
-`~/.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "cometbft": {
-      "command": "cometbft-mcp",
-      "args": ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
-    }
-  }
-}
-```
-</details>
-
-<details>
-<summary><b>VS Code</b></summary>
-
-`.vscode/mcp.json`:
-
-```json
-{
-  "servers": {
-    "cometbft": {
-      "type": "stdio",
-      "command": "cometbft-mcp",
-      "args": ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
-    }
-  }
-}
-```
-</details>
-
-<details>
-<summary><b>Codex CLI</b></summary>
-
-`~/.codex/config.toml`:
-
-```toml
-[mcp_servers.cometbft]
-command = "cometbft-mcp"
-args = ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
-```
-</details>
-
-<details>
-<summary><b>Gemini CLI</b></summary>
-
-`~/.gemini/settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "cometbft": {
-      "command": "cometbft-mcp",
-      "args": ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
-    }
-  }
-}
-```
-</details>
-
-<details>
-<summary><b>Docker (any client)</b></summary>
+<summary><b>Docker for any client</b></summary>
 
 ```json
 {
@@ -227,24 +101,39 @@ args = ["--config", "/Users/you/.config/cometbft-mcp/config.yaml"]
 }
 ```
 
-Or skip the mount and pass the config inline: `"-e", "COMETBFT_MCP_CONFIG_YAML={nodes: [...]}"` before the image name.
-
 Inside a container `127.0.0.1` is the container itself: point the config at `host.docker.internal` (Docker Desktop) or add `--network host` (Linux) to reach SSH tunnels on the host.
 </details>
 
-## Configuration
+[![cometbft-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp/badges/card.svg)](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp)
 
-Where the config comes from, first match wins:
+## Try it
 
-1. `--config <path>`
-2. `$COMETBFT_MCP_CONFIG_YAML` — the YAML itself, for places that take environment variables but not files (containers, hosted MCP runners). Flow style fits on one line:
-   ```bash
-   COMETBFT_MCP_CONFIG_YAML='{cosmos: {rest: "https://cosmos-rest.publicnode.com"}, nodes: [{name: public, role: full, rpc: "https://cosmos-rpc.publicnode.com:443"}]}'
-   ```
-3. `$COMETBFT_MCP_CONFIG` — a path
-4. `~/.config/cometbft-mcp/config.yaml`
+Ask your agent something like this:
 
-Start from the commented [`config.example.yaml`](config.example.yaml).
+- "Is everything ok with my nodes?" — or run the `daily_check` prompt.
+- "Is val-1 signing? How many more blocks can it miss before it gets jailed?"
+- "The chain isn't producing blocks. Who isn't voting?"
+- "Is there an upgrade coming? Are all my nodes on the same version?"
+- "Is val-1 really behind its sentries, or does it have public peers?"
+- "val-2 got a missed-blocks alert. What should I check?" — or run the `incident_triage` prompt.
+
+Real answers from the bundled local network:
+
+```
+val3 [critical]: signed 26/30 blocks (88–117), missed 4 (13.33%), 4 missed in a row at the head;
+21 more misses until downtime jail (~37s at the current rate)
+```
+
+```
+height 115 round 0 (Prevote) for 60s [critical]: prevotes 50.1%, precommits 0.0% of power —
+no_quorum; not voting: val3, val2
+```
+
+The jail margin comes from the chain's own `x/slashing` counter, computed exactly as the SDK does. The halt diagnosis tells "not enough voting power online, and who is missing" apart from "validators online but not committing", such as an upgrade halt or an app hash error. Text marked `<untrusted>` came from the chain, so the agent treats it as data.
+
+## Watch your own nodes
+
+The config lists your nodes. It has no place for keys, mnemonics or tokens, and fields that look like secrets are rejected. Start from the commented [`config.example.yaml`](config.example.yaml):
 
 ```yaml
 # Optional: the Cosmos SDK layer (jail status, slashing margin, upgrades, monikers).
@@ -267,99 +156,56 @@ nodes:
 
 | Field | |
 |---|---|
-| `cosmos.rest` | Cosmos SDK REST (`app.toml` `[api]`, port 1317) of any synced node. Omit for non-SDK chains. |
-| `nodes[].name` | Lowercase name the agent uses to refer to the node. |
-| `nodes[].role` | `validator`, `sentry` or `full`. Commits are read from sentries and full nodes first, keeping load off validators. |
+| `cosmos.rest` | Cosmos SDK REST (`app.toml` `[api]`, port 1317) of any synced node. Omit it for non-SDK chains. |
+| `nodes[].name` | The name the agent uses for the node. |
+| `nodes[].role` | `validator`, `sentry` or `full`. Commits are read from sentries and full nodes first, which keeps load off validators. |
 | `nodes[].rpc` | CometBFT RPC (port 26657). Optional for a validator that has `validator_address`. |
-| `nodes[].validator_address` | Validators only: consensus address, hex or bech32 `…valcons1…`. |
+| `nodes[].validator_address` | Validators only. The **consensus** address, hex or bech32 `…valcons1…` — not a wallet (`cosmos1…`) or operator (`cosmosvaloper1…`) address. Get it with `<appd> comet show-address`, from `/status` → `validator_info.address`, or from an explorer. |
 
-There is deliberately no place for keys, mnemonics or tokens; fields that look like secrets are rejected.
+**Reaching nodes.** Only port 26657 is used, and 1317 on one node. CometBFT binds RPC to `127.0.0.1` by default, so an SSH tunnel needs no node changes and no open ports: `ssh -N -L 36657:127.0.0.1:26657 val-1`.
 
-**Reaching nodes.** Only port 26657 (and optionally 1317 on one node) is used. CometBFT binds RPC to `127.0.0.1` by default, so an SSH tunnel needs no node changes and no open ports: `ssh -N -L 36657:127.0.0.1:26657 val-1`. Do not open RPC to the internet for this.
+**Where the config comes from**, first match wins:
+
+1. `--config <path>`
+2. `$COMETBFT_MCP_CONFIG_YAML`: the YAML itself, for places that take environment variables but not files (containers, hosted MCP runners, the Claude Desktop extension). Flow style fits on one line.
+3. `$COMETBFT_MCP_CONFIG`: a path
+4. `~/.config/cometbft-mcp/config.yaml`
+
+`cometbft-mcp check` prints a `node_status` report in the terminal, without an MCP client, so you can test a config. Without a usable config the server still starts: its tools and prompts stay listed, and each call explains what to create. Fix the config and restart the MCP server.
 
 | Flag | Default | |
 |---|---|---|
 | `--config` | see above | Path to the config |
-| `--concurrency` | `4` | In-flight requests across all nodes. Gentle on your own nodes; `8` suits most public RPCs, less for rate-limited ones (HTTP 429). |
-| `--timeout` | `10s` | Per-request timeout |
+| `--concurrency` | `4` | Requests in flight across all nodes. Gentle on your own nodes. `8` suits most public RPCs; use less for rate-limited ones (HTTP 429). |
+| `--timeout` | `10s` | Time limit for each request |
 | `--reveal-network` | off | Show raw peer IPs, node IDs and transport errors to the model |
-
-`cometbft-mcp check` prints a `node_status` report locally, without an MCP client, to verify a config.
-
-Without a usable config the server still starts: its tools and prompts stay listed, and each call explains what to create, ending with a one-line public Cosmos Hub config to try first (it never echoes the config's contents, which may hold internal addresses). Fix the config and restart the MCP server.
 
 ## Tools
 
-All tools are read-only (`readOnlyHint`). Every result has a `summary`, a `level` (`ok` / `warn` / `critical` / `unknown`) and `findings` with stable codes.
+All six tools are read-only. Every result has a `summary`, a `level` (`ok`, `warn`, `critical` or `unknown`) and `findings` with stable codes. `upgrade_readiness` appears only when `cosmos.rest` is set.
+
+| Tool | What it does | Arguments |
+| --- | --- | --- |
+| `fleet_overview` | Checks every node and validator in one call: sync, peers, signing over the last 50 blocks, jail risk, the consensus round and the scheduled upgrade. Start here for "is everything ok?". | |
+| `node_status` | Shows whether each node is synced: height, seconds since the last block, `catching_up`, blocks behind the rest of the fleet, CometBFT and app versions. | `node` |
+| `peer_health` | Shows peer counts, inbound and outbound, peers on public addresses and peers on another chain. Flags a validator behind sentries that has public peers. Addresses are shown only as a class. | `node` |
+| `validator_health` | Shows whether a validator is signing: signed, nil-vote, missed and not-in-set blocks, misses in a row, rank and share of the set. With `cosmos.rest`: jailed, tombstoned or bonded, the chain's miss counter, misses left until jail, and time to jail when it is missing blocks right now. | `node`, `window` (10–500, default 100) |
+| `consensus_diagnosis` | Reads the live round: each validator's prevote and precommit, and whether more than 2/3 of voting power is voting. Names who is missing at the prevotes, or at the precommits when a validator went down after prevoting. | `node` |
+| `upgrade_readiness` | Shows the `x/upgrade` plan with an ETA from the measured block time, upgrade proposals in voting, and version skew across nodes. It can't see whether the new binary is staged on each host, and says so. | |
+
+Prompts: `daily_check` sweeps everything and reports like an operator briefing. `incident_triage` (arguments `node` and an optional `symptom`) gathers evidence first and ends with what to check on the host.
 
 <details>
-<summary><b><code>fleet_overview</code></b> — everything at once</summary>
+<summary><b>Finding codes</b></summary>
 
-One line per node with its issues, one summary per validator (last 50 blocks), the consensus round, and the upgrade status. The starting point for "is everything ok?".
-
-No arguments.
-</details>
-
-<details>
-<summary><b><code>node_status</code></b> — is each node synced?</summary>
-
-Height, seconds since the last block, `catching_up`, blocks behind the highest node in the fleet, CometBFT and app versions; for validators the consensus address and voting power.
-
-| Argument | |
+| Tool | Findings |
 |---|---|
-| `node` | Node name; omit for every node |
-
-Findings: `unreachable`, `catching_up`, `stale_head`, `behind_fleet`, `no_voting_power`, `address_mismatch`.
+| `node_status` | `unreachable`, `catching_up`, `stale_head`, `behind_fleet`, `no_voting_power`, `address_mismatch` |
+| `peer_health` | `no_peers`, `few_peers`, `no_outbound_peers`, `not_listening`, `validator_public_peers`, `peers_on_other_chain` |
+| `validator_health` | `not_signing`, `missed_blocks`, `left_active_set`, `not_in_active_set`, `partial_data`, `no_data`; with `cosmos.rest`: `jail_risk`, `jail_imminent`, `time_to_jail`, `jailed`, `tombstoned`, `not_bonded`, `jail_after_grace`, `no_signing_info`, `no_slashing_module`, `staking_unavailable`, `cosmos_unavailable` |
+| `consensus_diagnosis` | `no_quorum`, `stuck_with_quorum`, `many_rounds`, `vote_set_mismatch`. On a stalled height a new round starts every few seconds with no votes yet; then the previous round's votes are judged, and `votes_round` says which round they are from. |
+| `upgrade_readiness` | `upgrade_soon`, `upgrade_height_reached`, `upgrade_halt`, `version_skew`, `plan_unavailable`, `proposals_unavailable`, `no_gov_v1` (no governance module, as on authority-run chains: only the plan is checked) |
 </details>
-
-<details>
-<summary><b><code>peer_health</code></b> — is each node well connected?</summary>
-
-Peer count, inbound/outbound, peers on public addresses, peers on another chain, and a peer list (longest-lived first, at most 40) with addresses shown only as a class.
-
-| Argument | |
-|---|---|
-| `node` | Node name; omit for every node |
-
-Findings: `no_peers`, `few_peers`, `no_outbound_peers`, `not_listening`, `validator_public_peers` (a validator meant to sit behind sentries has public peers), `peers_on_other_chain`.
-</details>
-
-<details>
-<summary><b><code>validator_health</code></b> — is the validator signing? how far from jail?</summary>
-
-Signed / nil-vote / missed / not-in-set over the last N canonical blocks, consecutive misses at the head, last signed height, voting power, rank and share of the set, average block time. Blocks the node could not serve are counted as unreadable and make the result `unknown`. With `cosmos.rest`: jailed / tombstoned / bonding status, the chain's missed-block counter, `max_missed`, `misses_until_jail`, and `time_to_jail` when the validator is not signing right now. A validator outside the bonded set gets no jail margin, and on a chain without `x/slashing` (an ICS consumer) it is judged on liveness alone.
-
-| Argument | |
-|---|---|
-| `node` | Validator name; optional when only one validator is configured |
-| `window` | Blocks to scan, 10–500 (default 100) |
-
-Findings: `not_signing`, `missed_blocks`, `left_active_set`, `not_in_active_set`, `partial_data`, `no_data`; with Cosmos: `jail_risk`, `jail_imminent`, `time_to_jail`, `jailed`, `tombstoned`, `not_bonded`, `jail_after_grace`, `no_signing_info`, `no_slashing_module`, `staking_unavailable` (status and moniker missing; the CometBFT set decides the margin), `cosmos_unavailable`.
-</details>
-
-<details>
-<summary><b><code>consensus_diagnosis</code></b> — why did blocks stop?</summary>
-
-The live round as one node sees it: height, round, step, time at this height, each validator's prevote and precommit in the current round (`block` / `nil` / `missing`), and whether more than 2/3 of voting power is voting. Validators are labeled by config name or staking moniker.
-
-| Argument | |
-|---|---|
-| `node` | Node to read from; default a synced sentry or full node |
-
-Findings: `no_quorum` (names who is not voting — at the prevotes, or at the precommits when a validator went down after prevoting), `stuck_with_quorum`, `many_rounds`, `vote_set_mismatch`. On a stalled height a new round starts every few seconds with no votes yet; then the previous round's votes are judged, and `votes_round` says which round they are from.
-</details>
-
-<details>
-<summary><b><code>upgrade_readiness</code></b> — is an upgrade coming? <i>(needs <code>cosmos.rest</code>)</i></summary>
-
-The `x/upgrade` plan (name, height, blocks remaining, ETA), software-upgrade proposals in their voting period, and each node's app and CometBFT version. Registered only when `cosmos.rest` is configured (or when the server has no config yet, so directories list every tool). It cannot see whether the new binary is staged on each host, and says so.
-
-No arguments.
-
-Findings: `upgrade_soon`, `upgrade_height_reached`, `upgrade_halt`, `version_skew`, `plan_unavailable`, `proposals_unavailable`, `no_gov_v1` (no governance module, as on authority-run chains: only the plan is checked).
-</details>
-
-**Prompts:** `daily_check` (sweep, drill into what is flagged, report as an operator briefing) and `incident_triage` (arguments `node`, optional `symptom`: evidence-first diagnosis ending with what to check on the host).
 
 ## Security model
 
@@ -419,17 +265,13 @@ Versions are what the chains' `/status` and `node_info` reported. ed25519 consen
 | `rest_not_found` / `no_signing_info` | The chain does not know the address | That `validator_address` is the **consensus** address, not `cosmos1…` / `cosmosvaloper1…` |
 | `watched by validator_address only` | A node tool was called for a validator without `rpc` | Expected: only `validator_health` works for it |
 
-## FAQ
+## Questions
 
-**Can it unjail my validator, restart a node or send a transaction?** No, by design. There is no code path that signs or writes; see the [security model](#security-model).
-
-**Does it need my validator's RPC?** No. A validator can be watched by `validator_address` alone; its signatures are read from your sentries, full nodes or a public RPC.
-
-**What leaves my machine?** Tool results go to your MCP client and, through it, to the LLM provider: node names, roles, heights, peer counts, validator addresses. IPs and node IDs are masked. For production nodes, get your organization's approval first.
-
-**Does it support gno.land?** Not yet: Tendermint2's RPC differs from CometBFT's. For gno.land itself see [gnoverse/gno-mcp](https://github.com/gnoverse/gno-mcp).
-
-**Why no disk or memory checks?** On purpose: node_exporter and your existing alerting cover host metrics; cometbft-mcp focuses on judgments that need chain rules.
+- **Can it unjail my validator, restart a node or send a transaction?** No. There is no code path that signs or writes. See the [security model](#security-model).
+- **Does it need my validator's RPC?** No. A validator can be watched by `validator_address` alone. Its signatures are read from your sentries, full nodes or a public RPC.
+- **Does it support gno.land?** Not yet: Tendermint2's RPC differs from CometBFT's. For gno.land itself see [gnoverse/gno-mcp](https://github.com/gnoverse/gno-mcp).
+- **Why no disk or memory checks?** On purpose. node_exporter and your existing alerting cover host metrics. cometbft-mcp focuses on judgments that need chain rules.
+- **Which clients does it support?** Any MCP client that starts servers as a local command.
 
 ## Development
 
