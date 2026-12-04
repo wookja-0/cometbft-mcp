@@ -152,7 +152,7 @@ The jail margin comes from the chain's own `x/slashing` counter, computed exactl
 5. `init` shows the config. When you say yes, it writes the config to `~/.config/cometbft-mcp/config.yaml`. Only your user account can read that file.
 6. Add the server to your client, then start a new session:
    - Claude Code: run the `claude mcp add` command that `init` prints.
-   - Claude Desktop extension: open its settings and choose the file as **Config file**.
+   - Claude Desktop extension: open its settings and choose the file as **Config file**. Or clear the YAML setting: the extension then reads `~/.config/cometbft-mcp/config.yaml`.
    - Other clients: use the JSON that `init` prints.
 
 ```text
