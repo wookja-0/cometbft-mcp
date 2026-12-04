@@ -8,7 +8,8 @@
 <p align="center">
   <a href="https://github.com/wookja-0/cometbft-mcp/actions/workflows/ci.yml"><img src="https://github.com/wookja-0/cometbft-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/wookja-0/cometbft-mcp/releases/latest"><img src="https://img.shields.io/github/v/release/wookja-0/cometbft-mcp?sort=semver" alt="Release"></a>
-  <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wookja-0/cometbft-mcp"><img src="https://img.shields.io/badge/MCP_Registry-io.github.wookja--0%2Fcometbft--mcp-5b4bdb" alt="MCP Registry"></a>
+  <a href="https://registry.modelcontextprotocol.io/?q=io.github.wookja-0/cometbft-mcp"><img src="https://img.shields.io/badge/MCP_Registry-io.github.wookja--0%2Fcometbft--mcp-5b4bdb" alt="MCP Registry"></a>
+  <a href="https://github.com/wookja-0/cometbft-mcp/pkgs/container/cometbft-mcp"><img src="https://img.shields.io/badge/ghcr.io-wookja--0%2Fcometbft--mcp-2496ED?logo=docker&logoColor=white" alt="Container"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
 </p>
 
@@ -80,7 +81,7 @@ Use absolute paths, because most clients do not expand `~`. Put it in the config
 
 - **Binary:** Linux and macOS (amd64/arm64) from [Releases](https://github.com/wookja-0/cometbft-mcp/releases). To check that a file was built by this repository's release workflow, run `gh attestation verify <file> --repo wookja-0/cometbft-mcp`.
 - **Container:** `ghcr.io/wookja-0/cometbft-mcp:0.6.0`, distroless and non-root. Mount your config read-only at `/config/config.yaml`, or pass the YAML in `COMETBFT_MCP_CONFIG_YAML`.
-- **MCP Registry:** [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.wookja-0/cometbft-mcp)
+- **MCP Registry:** [`io.github.wookja-0/cometbft-mcp`](https://registry.modelcontextprotocol.io/?q=io.github.wookja-0/cometbft-mcp)
 - **Glama:** [glama.ai/mcp/servers/wookja-0/cometbft-mcp](https://glama.ai/mcp/servers/wookja-0/cometbft-mcp)
 
 <details>
