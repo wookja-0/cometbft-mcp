@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/wookja-0/cometbft-mcp/internal/analysis"
 	"github.com/wookja-0/cometbft-mcp/internal/config"
 	"github.com/wookja-0/cometbft-mcp/internal/fleet"
 )
@@ -97,6 +98,9 @@ func register(s *mcp.Server, cosmos bool, get func() (*fleet.Fleet, error)) {
 		Title: "P2P peer health",
 		Description: "Check p2p connectivity of CometBFT nodes: peer count, inbound/outbound split, peers on public addresses, and peers on another chain. " +
 			"Use it when a node is isolated, catching up slowly, or to verify a sentry topology (a validator behind sentries should have only private-address peers). " +
+			"The node's role in the config sets the checks: a validator is judged only on public-address peers (one or two peers behind sentries is normal), a sentry or full node on fewer than " + fmt.Sprint(analysis.MinPeers) + " peers, no outbound connections and a closed p2p listener. " +
+			"Pass node to check one node; omit it to check every node with an RPC (validators watched by validator_address only have no peers to read). " +
+			"Cheap: two RPC reads per node (/net_info and /status), all nodes in parallel, no block scans. " +
 			"Returns per-node findings plus a peer list (longest-lived first, at most 40). " +
 			"NOT for whether a node is synced (use node_status) or a validator is signing (use validator_health). " +
 			"Peer IPs are shown only as an address class (e.g. private-ipv4) and node IDs are truncated unless the server runs with --reveal-network; do not ask for raw addresses. " +
